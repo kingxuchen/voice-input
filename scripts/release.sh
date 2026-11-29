@@ -27,17 +27,44 @@ TAG="v${VERSION}"
 DIST_DIR="${PROJECT_ROOT}/dist"
 ZIP_PATH="${DIST_DIR}/${APP_NAME}-${VERSION}.zip"
 
-echo "==> 构建 ${TAG} ..."
-"${SCRIPT_DIR}/bundle-app.sh"
+# 签名身份：默认自动检测本机 Developer ID Application，找不到则回退 ad-hoc（-）。
+# 若指定 NOTARY_PROFILE=<keychain-profile>，将在打包后自动提交 Apple 公证并 staple 重打包。
+if [[ -z "${SIGN_IDENTITY+x}" ]]; then
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+        | grep -m1 '"Developer ID Application:' \
+        | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' || true)"
+    SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+fi
+
+echo "==> 构建 ${TAG}（签名: ${SIGN_IDENTITY}）..."
+SIGN_IDENTITY="${SIGN_IDENTITY}" "${SCRIPT_DIR}/bundle-app.sh"
 
 APP_PATH="${PROJECT_ROOT}/build/${APP_NAME}.app"
 [[ -d "${APP_PATH}" ]] || { echo "发布失败: 未找到 ${APP_PATH}" >&2; exit 1; }
 
+pack_zip() {
+    mkdir -p "${DIST_DIR}"
+    rm -f "${ZIP_PATH}" "${ZIP_PATH}.sha256"
+    # 必须用 ditto：保留符号链接、扩展属性与代码签名封印（普通 zip 会破坏签名）
+    ditto -c -k --keepParent "${APP_PATH}" "${ZIP_PATH}"
+}
+
 echo "==> 打包 ${ZIP_PATH} ..."
-mkdir -p "${DIST_DIR}"
-rm -f "${ZIP_PATH}" "${ZIP_PATH}.sha256"
-# 必须用 ditto：保留符号链接、扩展属性与代码签名封印（普通 zip 会破坏签名）
-ditto -c -k --keepParent "${APP_PATH}" "${ZIP_PATH}"
+pack_zip
+
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+    if [[ "${SIGN_IDENTITY}" == "-" ]]; then
+        echo "发布失败: ad-hoc 签名无法提交 Apple 公证（需要 Developer ID Application 证书）" >&2
+        exit 1
+    fi
+    echo "==> 提交 Apple 公证（profile: ${NOTARY_PROFILE}）..."
+    xcrun notarytool submit "${ZIP_PATH}" --keychain-profile "${NOTARY_PROFILE}" --wait
+    echo "==> 装订公证票据（staple）..."
+    xcrun stapler staple "${APP_PATH}"
+    xcrun stapler validate "${APP_PATH}"
+    echo "==> 使用已装订票据的 .app 重新打包 ${ZIP_PATH} ..."
+    pack_zip
+fi
 
 echo "==> 计算校验和 ..."
 ( cd "${DIST_DIR}" && shasum -a 256 "${APP_NAME}-${VERSION}.zip" > "${APP_NAME}-${VERSION}.zip.sha256" )

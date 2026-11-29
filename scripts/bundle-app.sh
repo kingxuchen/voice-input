@@ -22,9 +22,10 @@ trap 'status=$?; if [[ $status -ne 0 && -n "${APP_DIR:-}" ]]; then rm -rf "${APP
 # --- 1. 常量（SPEC 0006 定稿：Bundle ID 全小写 voiceinput）------------------
 APP_NAME="VoiceInput"
 BUNDLE_ID="com.fanbingbing.voiceinput"
-VERSION="1.0.0"
+VERSION="1.0.1"
 BUILD_NUMBER="1"
 MIN_MACOS="14.0"
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -207,12 +208,19 @@ PLIST
 
 plutil -lint "${CONTENTS_DIR}/Info.plist"
 
-# --- 5. ad-hoc 签名 ----------------------------------------------------------
-echo "==> [5/5] ad-hoc 代码签名 ..."
+# --- 5. 代码签名 -------------------------------------------------------------
+# 默认 ad-hoc（-）；传入 Developer ID 身份时启用 Hardened Runtime + 时间戳以便公证。
 # inside-out：先签嵌套的 helper，再签 .app 根。顺序反了会让外层封印的哈希对不上内层文件。
 # 不加 --deep：它会用外层参数重签嵌套构件，破坏其自带 entitlements / designated requirement（P-03）
-codesign --force --sign - --timestamp=none "${MACOS_DIR}/${HELPER_NAME}"
-codesign --force --sign - --timestamp=none "${APP_DIR}"
+if [[ "${SIGN_IDENTITY}" == "-" ]]; then
+    echo "==> [5/5] ad-hoc 代码签名 ..."
+    SIGN_FLAGS=(--force --sign - --timestamp=none)
+else
+    echo "==> [5/5] Developer ID 代码签名（${SIGN_IDENTITY}）..."
+    SIGN_FLAGS=(--force --sign "${SIGN_IDENTITY}" --options runtime --timestamp)
+fi
+codesign "${SIGN_FLAGS[@]}" "${MACOS_DIR}/${HELPER_NAME}"
+codesign "${SIGN_FLAGS[@]}" "${APP_DIR}"
 codesign --verify --strict --verbose=2 "${MACOS_DIR}/${HELPER_NAME}"
 codesign --verify --strict --verbose=2 "${APP_DIR}"
 
