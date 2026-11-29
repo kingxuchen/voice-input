@@ -11,14 +11,17 @@ import {
 } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { listDevices, preferenceCliPath, setDefault } from "./lib/cli";
+import {
+  listDevices,
+  preferenceCliPath,
+  resolveAppBundlePath,
+  setDefault,
+} from "./lib/cli";
 import { systemLocale } from "./lib/locale";
 import {
-  BREW_COMMAND,
   INSTALLATION_GUIDE,
   INSTALL_COMMAND,
   SOUND_SETTINGS_URL,
-  VOICEINPUT_APP_PATH,
 } from "./lib/constants";
 import { switchFeedback } from "./lib/feedback";
 import { filterDevices } from "./lib/filter";
@@ -53,6 +56,9 @@ export default function SwitchInput() {
   const [locale, setLocale] = useState<string | undefined>(undefined);
   const t = stringsFor(locale);
   const cliPath = preferenceCliPath();
+  const [appPath, setAppPath] = useState<string>(
+    "/Applications/VoiceInput.app",
+  );
   const [state, setState] = useState<State>({ kind: "loading" });
   // Raycast 会把根搜索的查询词带进命令的搜索框（真机实证：输入 "switch audio" 回车进入后，
   // 该查询词会经 onSearchTextChange 推给命令，把设备列表过滤成 No Results）。
@@ -68,7 +74,12 @@ export default function SwitchInput() {
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
-    setState(toState(await listDevices(cliPath)));
+    const [result, resolvedApp] = await Promise.all([
+      listDevices(cliPath),
+      resolveAppBundlePath(cliPath),
+    ]);
+    setAppPath(resolvedApp);
+    setState(toState(result));
   }, [cliPath]);
 
   useEffect(() => {
@@ -165,7 +176,7 @@ export default function SwitchInput() {
               />
               <Action.Open
                 title={t.openVoiceInput}
-                target={VOICEINPUT_APP_PATH}
+                target={appPath}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
               />
               <Action.Open
@@ -233,10 +244,6 @@ function ErrorView(props: {
             <Action.CopyToClipboard
               title={t.copyInstallCommand}
               content={INSTALL_COMMAND}
-            />
-            <Action.CopyToClipboard
-              title="Copy Homebrew Command"
-              content={BREW_COMMAND}
             />
             <Action.OpenInBrowser
               title={t.openInstallationGuide}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDeviceListForTest } from "./cli";
+import { appBundleFromCli, parseDeviceListForTest } from "./cli";
 
 const ok = JSON.stringify({
   protocol: 1,
@@ -87,5 +87,24 @@ describe("parseDeviceList", () => {
       JSON.stringify({ protocol: 1, error: { code: "wat" } }),
     );
     expect(result.kind).toBe("outdated");
+  });
+});
+
+describe("appBundleFromCli", () => {
+  it("从标准 .app 内 helper 路径反推 bundle 路径", () => {
+    expect(
+      appBundleFromCli(
+        "/Applications/VoiceInput.app/Contents/MacOS/voiceinput-cli",
+      ),
+    ).toBe("/Applications/VoiceInput.app");
+    expect(
+      appBundleFromCli(
+        "/Users/alice/Applications/VoiceInput.app/Contents/MacOS/voiceinput-cli",
+      ),
+    ).toBe("/Users/alice/Applications/VoiceInput.app");
+  });
+
+  it("非 .app 标准布局时返回 null", () => {
+    expect(appBundleFromCli("/usr/local/bin/voiceinput-cli")).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -10,7 +11,12 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { listDevices, resolveCliPath, setDefault } from "./cli";
+import {
+  listDevices,
+  resolveAppBundlePath,
+  resolveCliPath,
+  setDefault,
+} from "./cli";
 
 const sandboxes: string[] = [];
 
@@ -141,5 +147,18 @@ describe("resolveCliPath 探测顺序", () => {
     const preferred = stub(`echo '${OK_LIST}'`);
     const other = stub(`echo '${OK_LIST}'`);
     expect(await resolveCliPath(preferred, [other])).toBe(preferred);
+  });
+
+  it("resolveAppBundlePath 能从命中的 helper 路径反推出所属 .app", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "voiceinput-bundle-"));
+    sandboxes.push(dir);
+    const appDir = join(dir, "VoiceInput.app");
+    const macosDir = join(appDir, "Contents", "MacOS");
+    mkdirSync(macosDir, { recursive: true });
+    const cli = join(macosDir, "voiceinput-cli");
+    writeFileSync(cli, "#!/bin/sh\necho ok\n");
+    chmodSync(cli, 0o755);
+
+    expect(await resolveAppBundlePath(undefined, [cli])).toBe(appDir);
   });
 });

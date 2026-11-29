@@ -112,12 +112,20 @@ function parseDeviceList(stdout: string): CliResult<DeviceListResponse> {
   return { kind: "ok", value: list };
 }
 
-const HELPER_RELATIVE = "VoiceInput.app/Contents/MacOS/voiceinput-cli";
+const HELPER_SUFFIX = "/Contents/MacOS/voiceinput-cli";
+const HELPER_RELATIVE = `VoiceInput.app${HELPER_SUFFIX}`;
 
 function candidates(): string[] {
   return ["/Applications", join(homedir(), "Applications")].map((root) =>
     join(root, HELPER_RELATIVE),
   );
+}
+
+/** 由 helper 路径反推所属 .app bundle；非标准布局时返回 null。 */
+export function appBundleFromCli(cliBinPath: string): string | null {
+  return cliBinPath.endsWith(HELPER_SUFFIX)
+    ? cliBinPath.slice(0, -HELPER_SUFFIX.length)
+    : null;
 }
 
 async function isExecutable(path: string): Promise<boolean> {
@@ -142,6 +150,16 @@ export async function resolveCliPath(
     if (await isExecutable(path)) return path;
   }
   return null;
+}
+
+/** 解析当前生效的 VoiceInput.app 路径，兼容 /Applications 与 ~/Applications。 */
+export async function resolveAppBundlePath(
+  preferencePath?: string,
+  searchPaths: string[] = candidates(),
+): Promise<string> {
+  const cliPath = await resolveCliPath(preferencePath, searchPaths);
+  const fromCli = cliPath ? appBundleFromCli(cliPath) : null;
+  return fromCli ?? join(homedir(), "Applications/VoiceInput.app");
 }
 
 type RunOutcome =
