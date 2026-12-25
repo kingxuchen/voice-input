@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import VoiceInputCore
+@testable import VoiceInputCore
 
 /// 应用身份的「防漂移」检查。
 ///
@@ -35,6 +35,18 @@ struct AppIdentityTests {
         let bundleApp = try script("bundle-app.sh")
 
         #expect(bundleApp.contains("BUNDLE_ID=\"\(AppIdentity.fallbackBundleIdentifier)\""))
+    }
+
+    @Test("无 app bundle 时回落到打包脚本的 BUNDLE_ID，有 bundle id 时原样使用")
+    func fallbackWhenNoBundle() {
+        #expect(
+            AppIdentity.resolveBundleIdentifier(nil)
+                == AppIdentity.fallbackBundleIdentifier
+        )
+        #expect(
+            AppIdentity.resolveBundleIdentifier("com.example.voiceinput")
+                == "com.example.voiceinput"
+        )
     }
 
     @Test("安装脚本不再自带一份 bundle id，改为读安装包的 Info.plist")
