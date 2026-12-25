@@ -16,7 +16,12 @@ public enum AppIdentity {
 
     /// 当前进程所属应用的 bundle id。
     public static var bundleIdentifier: String {
-        Bundle.main.bundleIdentifier ?? fallbackBundleIdentifier
+        resolveBundleIdentifier(Bundle.main.bundleIdentifier)
+    }
+
+    /// `nil`（无 app bundle，如 `swift run`）时回落到打包脚本的 `BUNDLE_ID`。
+    static func resolveBundleIdentifier(_ bundleIdentifier: String?) -> String {
+        bundleIdentifier ?? fallbackBundleIdentifier
     }
 
     /// 统一日志的出口。subsystem 恒等于应用身份，与锁文件放在哪无关。
