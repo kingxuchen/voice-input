@@ -102,7 +102,7 @@ voiceinput-cli version [--pretty]
 
 1. `Package.swift` 新增 `executableTarget(name: "VoiceInputCLI", dependencies: ["VoiceInputCore"])`，产物名 `voiceinput-cli`。
 2. **实现落点（2026-10-24 实现后修订）**：解析、执行、编码放在 `VoiceInputCore`（`CLI.swift`），可执行目标只调一个公开入口 `CLIEntry.run(arguments:appVersion:)` 并退出——放在库里才能被单测直接驱动，`CLIEntry` 是唯一 public 符号。不链接 SwiftUI/AppKit 主循环。
-3. **`MenuModel.displayNames(for:)` 保持 internal**（原计划改 public 是错判：CLIRunner 本就在同一 module）。序号规则只有一份，不复制到 CLI。
+3. **`DeviceNaming.displayNames(for:)` 保持 internal**（原计划改 public 是错判：CLIRunner 本就在同一 module）。序号规则只有一份，不复制到 CLI。
    读失败只有一种：HAL 返回非 `noErr` → `hal_error`。**「HAL 答没有」不算读失败**（2026-10-29 修订）：枚举为空 → `devices: []` 的成功响应；没有默认输入、或默认 id 不在枚举里 → 列表照给、没人带 `isDefault: true`。原先这三者被压成 `hal_error`，导致插件把「真没有设备」渲染成「无法读取」。
 4. `scripts/bundle-app.sh`：
    - 用 `swift build -c release --show-bin-path` 动态取 `voiceinput-cli`（**禁止写死 `.build` 路径**）；

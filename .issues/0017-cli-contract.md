@@ -64,7 +64,7 @@ voiceinput-cli version [--pretty]
 {"protocol":1,"devices":[{"id":115,"name":"BlackHole 2ch","displayName":"BlackHole 2ch","isDefault":true}]}
 ```
 
-- `name` = HAL 系统原文；`displayName` = 同名加序号的用户可见名（"麦克风" / "麦克风 2"），**序号规则只在 Swift 侧实现**（复用 `MenuModel`），插件只渲染 `displayName`，永不显示 id/UID。
+- `name` = HAL 系统原文；`displayName` = 同名加序号的用户可见名（"麦克风" / "麦克风 2"），**序号规则只在 Swift 侧实现**（`DeviceNaming.displayNames(for:)`），插件只渲染 `displayName`，永不显示 id/UID。
 - **无 `defaultDeviceID` 顶层字段**：同一事实只在 `devices[].isDefault` 表达。
 - 顺序 = HAL 原序（沿用 0004），helper 不排序。
 - `set-default` 成功 = 写入后**回读**再输出（不是回显入参）。
